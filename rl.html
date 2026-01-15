@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Root Locus Plotter</title>
+
+<!-- Plotly for plotting -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+<!-- Math.js for complex math -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f8f9fc;
+    color: #333;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    color: #004aad;
+  }
+  .container {
+    max-width: 800px;
+    background: white;
+    margin: 30px auto;
+    padding: 20px 30px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  input {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0 16px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+  }
+  button {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #0056b3;
+  }
+  #plot {
+    margin-top: 25px;
+    width: 100%;
+    height: 500px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Root Locus Plotter</h1>
+  <label>Numerator Coefficients (comma-separated):</label>
+  <input id="num" value="1">
+  
+  <label>Denominator Coefficients (comma-separated):</label>
+  <input id="den" value="1, 3, 2">
+  
+  <button onclick="plotRootLocus()">Plot Root Locus</button>
+
+  <div id="plot"></div>
+</div>
+
+<script>
+function polyEvalComplex(coeffs, s) {
+  let sum = math.complex(0, 0);
+  coeffs.forEach((c, i) => {
+    sum = math.add(sum, math.multiply(c, math.pow(s, coeffs.length - i - 1)));
+  });
+  return sum;
+}
+
+// Durand–Kerner method to find all roots of polynomial
+function polyRoots(coeffs, maxIter = 100, tol = 1e-6) {
+  const n = coeffs.length - 1;
+  if (n === 1) return [math.divide(-coeffs[1], coeffs[0])];
+
+  // Initialize roots on unit circle
+  let roots = Array.from({length: n}, (_, i) =>
+    math.complex(Math.cos(2*Math.PI*i/n), Math.sin(2*Math.PI*i/n))
+  );
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    let converged = true;
+    for (let i = 0; i < n; i++) {
+      let denom = math.complex(1, 0);
+      for (let j = 0; j < n; j++) if (i !== j)
+        denom = math.multiply(denom, math.subtract(roots[i], roots[j]));
+      const f = polyEvalComplex(coeffs, roots[i]);
+      const delta = math.divide(f, denom);
+      roots[i] = math.subtract(roots[i], delta);
+      if (math.abs(delta.re) > tol || math.abs(delta.im) > tol) converged = false;
+    }
+    if (converged) break;
+  }
+  return roots;
+}
+
+function plotRootLocus() {
+  const num = document.getElementById("num").value.split(",").map(Number);
+  const den = document.getElementById("den").value.split(",").map(Number);
+
+  let K_values = Array.from({length: 80}, (_, i) => i * 0.5);
+  let x = [], y = [];
+
+  K_values.forEach(K => {
+    const lenDiff = den.length - num.length;
+    const numPadded = (lenDiff > 0) ? Array(lenDiff).fill(0).concat(num) : num;
+    const charPoly = den.map((d, i) => d + K * (numPadded[i] || 0));
+
+    const roots = polyRoots(charPoly);
+    roots.forEach(r => {
+      x.push(r.re);
+      y.push(r.im);
+    });
+  });
+
+  const trace = {
+    x: x, y: y,
+    mode: 'markers',
+    marker: { color: '#007bff', size: 5 },
+    name: 'Root Locus'
+  };
+
+  Plotly.newPlot("plot", [trace], {
+    title: "Root Locus Plot",
+    xaxis: { title: "Real Axis", zeroline: true },
+    yaxis: { title: "Imaginary Axis", zeroline: true },
+    paper_bgcolor: '#fff',
+    plot_bgcolor: '#fff'
+  });
+}
+</script>
+</body>
+</html>

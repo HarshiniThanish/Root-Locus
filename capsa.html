@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>RL & RLC Circuit Transfer Function</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.3.1/math.min.js"></script>
+  <script>
+    window.MathJax = {
+      tex: {inlineMath: [['$', '$'], ['\\(', '\\)']]}
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <h2 style="display: flex; justify-content: center;">RL & RLC Circuit Transfer Function</h2>
+
+  <label>Select Circuit Type: 
+    <select id="circuitType" onchange="toggleInputs()">
+      <option value="RL">RL Circuit</option>
+      <option value="RLC">RLC Circuit</option>
+    </select>
+  </label>
+  <br><br>
+
+  <label>R: <input id="R" type="number" value="10"></label>
+  <label>L: <input id="L" type="number" value="0.1"></label>
+  <span id="Cinput" style="display:none;">
+    <label>C: <input id="C" type="number" value="0.01"></label>
+  </span>
+  <button onclick="compute()">Compute</button>
+
+  <h3>Transfer Function:</h3>
+  <div id="tf"></div>
+
+  <h3>Pole-Zero Plot:</h3>
+  <div id="plot" style="width:600px;height:400px;"></div>
+
+  <script>
+    function toggleInputs() {
+      const type = document.getElementById("circuitType").value;
+      document.getElementById("Cinput").style.display = (type === "RLC") ? "inline" : "none";
+    }
+
+    function compute() {
+      const type = document.getElementById("circuitType").value;
+      const R = parseFloat(document.getElementById("R").value);
+      const L = parseFloat(document.getElementById("L").value);
+
+      if (type === "RL") {
+        if (isNaN(R) || isNaN(L) || L === 0) {
+          alert("Enter valid numbers! (L cannot be 0)");
+          return;
+        }
+
+        // H(s) = 1 / (L*s + R)
+        const pole = -R / L;
+        document.getElementById("tf").innerHTML =
+          `$$ H(s) = \\frac{1}{${L.toFixed(3)} s + ${R.toFixed(3)}} $$`;
+        MathJax.typesetPromise();
+
+        Plotly.newPlot('plot', [{
+          x: [pole],
+          y: [0],
+          mode: 'markers',
+          marker: { color: 'red', size: 12, symbol: 'x' },
+          name: 'Poles'
+        }], {
+          xaxis: {title: 'Real Axis', zeroline:true},
+          yaxis: {title: 'Imag Axis', zeroline:true},
+          title: 'Pole-Zero Map (RL)'
+        });
+
+      } else if (type === "RLC") {
+        const C = parseFloat(document.getElementById("C").value);
+        if (isNaN(R) || isNaN(L) || isNaN(C) || L === 0 || C === 0) {
+          alert("Enter valid numbers! (L and C cannot be 0)");
+          return;
+        }
+
+        // H(s) = 1 / (L*C*s^2 + R*C*s + 1)
+        const a = L * C;
+        const b = R * C;
+        const c = 1;
+
+        // Quadratic roots
+        const discriminant = b*b - 4*a*c;
+        let roots = [];
+        if (discriminant >= 0) {
+          roots.push((-b + Math.sqrt(discriminant)) / (2*a));
+          roots.push((-b - Math.sqrt(discriminant)) / (2*a));
+        } else {
+          const realPart = -b / (2*a);
+          const imagPart = Math.sqrt(-discriminant) / (2*a);
+          roots.push(math.complex(realPart, imagPart));
+          roots.push(math.complex(realPart, -imagPart));
+        }
+
+        document.getElementById("tf").innerHTML =
+          `$$ H(s) = \\frac{1}{${a.toFixed(3)} s^2 + ${b.toFixed(3)} s + 1} $$`;
+        MathJax.typesetPromise();
+
+        const polesX = roots.map(r => math.re(r));
+        const polesY = roots.map(r => math.im(r));
+
+        Plotly.newPlot('plot', [{
+          x: polesX,
+          y: polesY,
+          mode: 'markers',
+          marker: { color: 'red', size: 12, symbol: 'x' },
+          name: 'Poles'
+        }], {
+          xaxis: {title: 'Real Axis', zeroline:true},
+          yaxis: {title: 'Imag Axis', zeroline:true},
+          title: 'Pole-Zero Map (RLC)'
+        });
+      }
+    }
+  </script>
+</body>
+</html>
